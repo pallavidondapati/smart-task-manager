@@ -1,0 +1,192 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — TaskFlow{% endblock %}
+{% block body %}
+
+<!-- Sidebar -->
+<div class="layout">
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <span class="logo-icon">⚡</span>
+            <span>TaskFlow</span>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="#" class="nav-item active" onclick="showSection('tasks')">
+                <span>📋</span> My Tasks
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('analytics')">
+                <span>📊</span> Analytics
+            </a>
+        </nav>
+        <div class="sidebar-user">
+            <div class="user-avatar">{{ user.username[0].upper() }}</div>
+            <div class="user-info">
+                <span class="user-name">{{ user.username }}</span>
+                <span class="user-email">{{ user.email }}</span>
+            </div>
+            <a href="/auth/logout" class="logout-btn" title="Logout">↩</a>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+        <!-- Notification Toast -->
+        <div id="toast" class="toast hidden"></div>
+
+        <!-- WebSocket status badge -->
+        <div id="wsStatus" class="ws-badge disconnected">● Connecting...</div>
+
+        <!-- ===== TASKS SECTION ===== -->
+        <section id="section-tasks">
+            <div class="page-header">
+                <div>
+                    <h2>My Tasks</h2>
+                    <p>Manage and track your tasks</p>
+                </div>
+                <button class="btn btn-primary" onclick="openModal('addTaskModal')">+ Add Task</button>
+            </div>
+
+            <!-- Filter Bar -->
+            <div class="filter-bar">
+                <input type="text" id="searchInput" placeholder="🔍  Search tasks..." onkeyup="filterTasks()" />
+                <select id="filterStatus" onchange="filterTasks()">
+                    <option value="">All Status</option>
+                    <option value="todo">To Do</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                </select>
+                <select id="filterPriority" onchange="filterTasks()">
+                    <option value="">All Priority</option>
+                    <option value="critical">Critical</option>
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                </select>
+            </div>
+
+            <!-- Task Grid -->
+            <div id="taskGrid" class="task-grid">
+                <div class="loading-state">Loading tasks...</div>
+            </div>
+        </section>
+
+        <!-- ===== ANALYTICS SECTION ===== -->
+        <section id="section-analytics" class="hidden">
+            <div class="page-header">
+                <div>
+                    <h2>Analytics</h2>
+                    <p>Your productivity at a glance</p>
+                </div>
+                <button class="btn btn-outline" onclick="loadAnalytics()">🔄 Refresh</button>
+            </div>
+
+            <div id="analyticsContent">
+                <div class="loading-state">Loading analytics...</div>
+            </div>
+        </section>
+
+    </main>
+</div>
+
+<!-- ===== ADD TASK MODAL ===== -->
+<div id="addTaskModal" class="modal-overlay hidden">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>New Task</h3>
+            <button onclick="closeModal('addTaskModal')">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>Title *</label>
+                <input type="text" id="taskTitle" placeholder="What needs to be done?" />
+            </div>
+            <div class="form-group">
+                <label>Description</label>
+                <textarea id="taskDescription" rows="3" placeholder="Add details..."></textarea>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Priority</label>
+                    <select id="taskPriority">
+                        <option value="low">🟢 Low</option>
+                        <option value="medium" selected>🟡 Medium</option>
+                        <option value="high">🟠 High</option>
+                        <option value="critical">🔴 Critical</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Status</label>
+                    <select id="taskStatus">
+                        <option value="todo" selected>To Do</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="completed">Completed</option>
+                        <option value="cancelled">Cancelled</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Due Date</label>
+                <input type="datetime-local" id="taskDueDate" />
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="closeModal('addTaskModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="addTask()">Create Task</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===== EDIT TASK MODAL ===== -->
+<div id="editTaskModal" class="modal-overlay hidden">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Edit Task</h3>
+            <button onclick="closeModal('editTaskModal')">✕</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="editTaskId" />
+            <div class="form-group">
+                <label>Title *</label>
+                <input type="text" id="editTaskTitle" />
+            </div>
+            <div class="form-group">
+                <label>Description</label>
+                <textarea id="editTaskDescription" rows="3"></textarea>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Priority</label>
+                    <select id="editTaskPriority">
+                        <option value="low">🟢 Low</option>
+                        <option value="medium">🟡 Medium</option>
+                        <option value="high">🟠 High</option>
+                        <option value="critical">🔴 Critical</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Status</label>
+                    <select id="editTaskStatus">
+                        <option value="todo">To Do</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="completed">Completed</option>
+                        <option value="cancelled">Cancelled</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Due Date</label>
+                <input type="datetime-local" id="editTaskDueDate" />
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="closeModal('editTaskModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="updateTask()">Save Changes</button>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}
